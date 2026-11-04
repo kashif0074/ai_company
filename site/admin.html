@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - Bookings</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:900px;margin:0 auto;padding:16px;background:#f6f6f8;color:#222}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{padding:10px;border-bottom:1px solid #eee;text-align:left}
+th{background:#f0ecff}
+button{padding:6px 12px;border:0;border-radius:6px;background:#d33;color:#fff;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>Admin: all bookings</h1>
+<p id="msg"></p>
+<div style="overflow-x:auto">
+<table>
+<thead><tr><th>Date</th><th>Time</th><th>Service</th><th>Name</th><th>Phone</th><th></th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+
+async function load() {
+  const names = {};
+  (await (await fetch('/services')).json()).forEach(s => names[s.id] = s.name);
+  const list = await (await fetch('/bookings')).json();
+  const tb = $('rows');
+  tb.innerHTML = '';
+  $('msg').textContent = list.length ? list.length + ' booking(s)' : 'No bookings yet.';
+  list.forEach(b => {
+    const tr = document.createElement('tr');
+    tr.dataset.test = 'booking';
+    [b.date, b.time, names[b.service_id] || b.service_id, b.name, b.phone].forEach(v => {
+      const td = document.createElement('td');
+      td.textContent = v;
+      tr.appendChild(td);
+    });
+    const td = document.createElement('td');
+    const btn = document.createElement('button');
+    btn.textContent = 'Cancel';
+    btn.dataset.test = 'cancel';
+    btn.onclick = async () => {
+      if (!confirm('Cancel this booking?')) return;
+      await fetch('/bookings/' + b.id, {method: 'DELETE'});
+      load();
+    };
+    td.appendChild(btn);
+    tr.appendChild(td);
+    tb.appendChild(tr);
+  });
+}
+load();
+</script>
+</body>
+</html>

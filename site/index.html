@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hair Salon Booking</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:16px;background:#f6f6f8;color:#222}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.card{flex:1 1 150px;background:#fff;border:2px solid #ddd;border-radius:10px;padding:12px;cursor:pointer}
+.card.chosen,.slot.chosen{border-color:#6c4cf1;background:#f0ecff}
+.slot{background:#fff;border:2px solid #ddd;border-radius:8px;padding:8px 12px;cursor:pointer}
+.slot.disabled{background:#eee;color:#999;cursor:not-allowed}
+input{padding:10px;border:1px solid #ccc;border-radius:8px;width:100%;box-sizing:border-box;margin:6px 0}
+button{padding:12px 20px;border:0;border-radius:8px;background:#6c4cf1;color:#fff;font-size:16px;cursor:pointer}
+button:disabled{background:#aaa;cursor:not-allowed}
+.msg{margin-top:12px;padding:10px;border-radius:8px}
+.ok{background:#e0f7e5}.err{background:#fde2e2}
+</style>
+</head>
+<body>
+<h1>Hair Salon Booking</h1>
+<h2>1. Choose a service</h2>
+<div class="row" id="services"></div>
+<h2>2. Pick a date and time</h2>
+<input type="date" id="date" data-test="date">
+<div class="row" id="slots"></div>
+<h2>3. Your details</h2>
+<input id="name" placeholder="Name" data-test="name">
+<input id="phone" placeholder="Phone (10 digits)" data-test="phone" inputmode="numeric">
+<button id="book" data-test="submit" disabled>Book</button>
+<div id="msg"></div>
+<script>
+let service = null, slot = null;
+const $ = id => document.getElementById(id);
+
+async function api(url, opt) {
+  const r = await fetch(url, opt);
+  let d = {};
+  try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Please check your details');
+  return d;
+}
+
+function show(text, ok) {
+  const m = $('msg');
+  m.textContent = text;
+  m.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+
+function ready() {
+  $('book').disabled = !(service && $('date').value && slot &&
+    $('name').value.trim() && /^\d{10}$/.test($('phone').value));
+}
+
+async function loadServices() {
+  const list = await api('/services');
+  list.forEach(s => {
+    const d = document.createElement('div');
+    d.className = 'card';
+    d.dataset.test = 'service';
+    const h = document.createElement('strong');
+    h.textContent = s.name;
+    const p = document.createElement('div');
+    p.textContent = '$' + s.price;
+    d.append(h, p);
+    d.onclick = () => {
+      document.querySelectorAll('.card').forEach(c => c.classList.remove('chosen'));
+      d.classList.add('chosen');
+      service = s;
+      ready();
+    };
+    $('services').appendChild(d);
+  });
+}
+
+async function loadSlots() {
+  slot = null;
+  $('slots').innerHTML = '';
+  ready();
+  if (!$('date').value) return;
+  try {
+    const list = await api('/slots?date=' + $('date').value);
+    list.forEach(s => {
+      const d = document.createElement('div');
+      d.className = 'slot' + (s.available ? '' : ' disabled');
+      d.dataset.test = 'slot';
+      d.textContent = s.time;
+      if (s.available) {
+        d.onclick = () => {
+          document.querySelectorAll('.slot').forEach(x => x.classList.remove('chosen'));
+          d.classList.add('chosen');
+          slot = s.time;
+          ready();
+        };
+      }
+      $('slots').appendChild(d);
+    });
+  } catch (e) { show(e.message, false); }
+}
+
+$('book').onclick = async () => {
+  try {
+    const r = await api('/bookings', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({service_id: service.id, date: $('date').value, time: slot,
+                            name: $('name').value.trim(), phone: $('phone').value})
+    });
+    show('Booked! Your reference number is #' + r.id, true);
+    $('name').value = '';
+    $('phone').value = '';
+  } catch (e) { show(e.message, false); }
+  await loadSlots();
+};
+
+$('date').min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+$('date').onchange = loadSlots;
+$('name').oninput = $('phone').oninput = ready;
+loadServices();
+</script>
+</body>
+</html>

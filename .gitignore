@@ -1,0 +1,9 @@
+venv/
+.env
+runs.db
+workspace/
+logs/
+data/
+__pycache__/
+*.gguf
+bookings.db
