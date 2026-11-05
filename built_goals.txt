@@ -1,3 +1,8 @@
 Make an online booking system for a dental clinic with an admin page
 Make an online booking system for a barber shop with an admin page
 Make an online booking system for a yoga studio with an admin page
+Make an online booking system for a car wash with an admin page
+Make an online booking system for a massage spa with an admin page
+Make an online booking system for a tutoring center with an admin page
+Make an online booking system for a pet grooming salon with an admin page
+Make an online booking system for a photography studio with an admin page
