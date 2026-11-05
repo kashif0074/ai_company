@@ -1,0 +1,3 @@
+Make an online booking system for a dental clinic with an admin page
+Make an online booking system for a barber shop with an admin page
+Make an online booking system for a yoga studio with an admin page

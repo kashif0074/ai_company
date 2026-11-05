@@ -3,19 +3,10 @@ from phase1 import ask, grab
 from company import extract_html, auto_fix, security_scan
 from runner import start_server, stop_server, api_test
 from live_test import live_test
-FENCE = chr(96) * 3
 
-
-def save_build(prompts, files):
-    pathlib.Path('data/finetune').mkdir(parents=True, exist_ok=True)
-    with open('data/finetune/builds.jsonl', 'a', encoding='utf-8') as f:
-        for name, prompt in prompts.items():
-            code = files[name]
-            out = (FENCE + 'python\n' + code + '\n' + FENCE) if name == 'server.py' else code
-            f.write(json.dumps({'messages': [
-                {'role': 'user', 'content': prompt},
-                {'role': 'assistant', 'content': out}]}, ensure_ascii=False) + '\n')
 MAX_FIXES = 3
+FENCE = chr(96) * 3
+HERE = pathlib.Path(__file__).parent
 
 DEFAULT = {'business': 'Hair Salon',
            'services': [{'id': 1, 'name': 'Cut & Style', 'price': 30},
@@ -62,8 +53,8 @@ ADMIN_RULES = (
     'Write ONE file admin.html (inline CSS and JavaScript, no external resources, under 70 lines, '
     'responsive, uses the brand color). It is the owner page: fetch GET /services and GET /bookings '
     'and show a table of all bookings. Each booking object has exactly these keys: id, service_id, '
-'date, time, name, phone. Columns: date, time, service name (find it by matching service_id with '
-'the id in the GET /services list), customer name (the name key), phone, inside a '
+    'date, time, name, phone. Columns: date, time, service name (find it by matching service_id with '
+    'the id in the GET /services list), customer name (the name key), phone, inside a '
     'container with overflow-x:auto. Each row (tr) has data-test="booking" and contains a Cancel '
     'button with data-test="cancel" that asks confirm(), calls DELETE /bookings/{id}, then reloads '
     'the list. Show a message when there are no bookings. Never put user text in innerHTML. '
@@ -120,10 +111,23 @@ def contract_issues(index):
     return out
 
 
+def save_build(prompts, files):
+    """Saves a build that passed every check as training examples (prompt -> final code)."""
+    out_dir = HERE / 'data' / 'finetune'
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with open(out_dir / 'builds.jsonl', 'a', encoding='utf-8') as f:
+        for name, prompt in prompts.items():
+            code = files[name]
+            answer = (FENCE + 'python\n' + code + '\n' + FENCE) if name == 'server.py' else code
+            f.write(json.dumps({'messages': [
+                {'role': 'user', 'content': prompt},
+                {'role': 'assistant', 'content': answer}]}, ensure_ascii=False) + '\n')
+
+
 def run_full(goal, log):
     t0 = int(time.time())
     slug = re.sub(r'[^a-z0-9]+', '-', goal.lower())[:30].strip('-') or 'project'
-    folder = pathlib.Path('workspace') / (slug + '-' + str(t0))
+    folder = HERE / 'workspace' / (slug + '-' + str(t0))
     folder.mkdir(parents=True, exist_ok=True)
 
     log('CEO', 'Reading the request and planning...')
@@ -216,14 +220,17 @@ def run_full(goal, log):
                              ' Current HTML: ' + admin)
             if fixed:
                 admin = fixed
+
     if passed:
         save_build({'server.py': bp, 'index.html': ip, 'admin.html': ap},
                    {'server.py': server, 'index.html': index, 'admin.html': admin})
-        log('DevOps', 'Saving the project and starting the live site...')
+        log('DevOps', 'Saved this passing build as 3 training examples.')
+
+    log('DevOps', 'Saving the project and starting the live site...')
     spec_md = '# Spec\n\n## Plan\n' + plan + '\n\n## Requirements\n' + reqs + '\n\n## Configuration\n' + cfg_text
     (folder / 'spec.md').write_text(spec_md, encoding='utf-8')
     (folder / 'requirements.txt').write_text('fastapi\nuvicorn\n', encoding='utf-8')
-    shutil.copy('wrapper_template.py', folder / 'deploy_wrapper.py')
+    shutil.copy(HERE / 'wrapper_template.py', folder / 'deploy_wrapper.py')
     (folder / 'README.md').write_text(
         '# ' + goal + '\n\n## Run on your computer (PowerShell)\n\n'
         '    python -m pip install fastapi uvicorn\n'
