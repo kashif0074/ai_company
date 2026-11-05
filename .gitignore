@@ -6,4 +6,5 @@ logs/
 data/
 __pycache__/
 *.gguf
-bookings.db
+bookings.db*.gguf
+.env

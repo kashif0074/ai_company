@@ -1,9 +1,20 @@
-import re, ast, json, time, pathlib, zipfile
+import re, ast, json, time, pathlib, zipfile, shutil
 from phase1 import ask, grab
 from company import extract_html, auto_fix, security_scan
 from runner import start_server, stop_server, api_test
 from live_test import live_test
+FENCE = chr(96) * 3
 
+
+def save_build(prompts, files):
+    pathlib.Path('data/finetune').mkdir(parents=True, exist_ok=True)
+    with open('data/finetune/builds.jsonl', 'a', encoding='utf-8') as f:
+        for name, prompt in prompts.items():
+            code = files[name]
+            out = (FENCE + 'python\n' + code + '\n' + FENCE) if name == 'server.py' else code
+            f.write(json.dumps({'messages': [
+                {'role': 'user', 'content': prompt},
+                {'role': 'assistant', 'content': out}]}, ensure_ascii=False) + '\n')
 MAX_FIXES = 3
 
 DEFAULT = {'business': 'Hair Salon',
@@ -128,14 +139,17 @@ def run_full(goal, log):
     cfg_text = json.dumps(get_config(reqs))
 
     log('Backend Developer', 'Writing server.py (FastAPI + SQLite)...')
-    server = gen_backend('You are a senior backend developer. Configuration: ' + cfg_text + ' ' + API_RULES)
+    bp = 'You are a senior backend developer. Configuration: ' + cfg_text + ' ' + API_RULES
+    server = gen_backend(bp)
     if not server:
         raise RuntimeError('The Backend Developer could not produce a server.py. Please try again.')
 
     log('Frontend Developer', 'Writing the customer page...')
-    index = gen_html('You are a senior front-end developer. Configuration: ' + cfg_text + ' ' + FRONT_RULES)
+    ip = 'You are a senior front-end developer. Configuration: ' + cfg_text + ' ' + FRONT_RULES
+    index = gen_html(ip)
     log('Frontend Developer', 'Writing the admin page...')
-    admin = gen_html('You are a senior front-end developer. Configuration: ' + cfg_text + ' ' + ADMIN_RULES)
+    ap = 'You are a senior front-end developer. Configuration: ' + cfg_text + ' ' + ADMIN_RULES
+    admin = gen_html(ap)
     if not index or not admin:
         raise RuntimeError('The Frontend Developer could not produce a complete page. Please try again.')
 
@@ -202,18 +216,31 @@ def run_full(goal, log):
                              ' Current HTML: ' + admin)
             if fixed:
                 admin = fixed
-
-    log('DevOps', 'Saving the project and starting the live site...')
+    if passed:
+        save_build({'server.py': bp, 'index.html': ip, 'admin.html': ap},
+                   {'server.py': server, 'index.html': index, 'admin.html': admin})
+        log('DevOps', 'Saving the project and starting the live site...')
     spec_md = '# Spec\n\n## Plan\n' + plan + '\n\n## Requirements\n' + reqs + '\n\n## Configuration\n' + cfg_text
     (folder / 'spec.md').write_text(spec_md, encoding='utf-8')
     (folder / 'requirements.txt').write_text('fastapi\nuvicorn\n', encoding='utf-8')
+    shutil.copy('wrapper_template.py', folder / 'deploy_wrapper.py')
     (folder / 'README.md').write_text(
-        '# ' + goal + '\n\nRun:\n\n    python -m pip install fastapi uvicorn\n'
-        '    python -m uvicorn server:app --port 8000\n\nCustomer page: http://localhost:8000\n'
-        'Admin page: http://localhost:8000/admin\n\nQA passed: ' + str(passed) + '\n', encoding='utf-8')
+        '# ' + goal + '\n\n## Run on your computer (PowerShell)\n\n'
+        '    python -m pip install fastapi uvicorn\n'
+        '    $env:ADMIN_USER="owner"\n'
+        '    $env:ADMIN_PASS="a-long-password"\n'
+        '    python -m uvicorn deploy_wrapper:app --port 8000\n\n'
+        'Customer page: http://localhost:8000\n'
+        'Admin page (login required): http://localhost:8000/admin\n\n'
+        '## Run on a host\n\n'
+        'Set ADMIN_USER and ADMIN_PASS as environment variables, use HTTPS, keep bookings.db on a '
+        'persistent disk, and start with:\n\n'
+        '    python -m uvicorn deploy_wrapper:app --host 0.0.0.0 --port $PORT\n\n'
+        'QA passed: ' + str(passed) + '\n', encoding='utf-8')
     zip_path = folder / 'project.zip'
     with zipfile.ZipFile(zip_path, 'w') as z:
-        for name in ('server.py', 'index.html', 'admin.html', 'spec.md', 'requirements.txt', 'README.md'):
+        for name in ('server.py', 'index.html', 'admin.html', 'deploy_wrapper.py',
+                     'spec.md', 'requirements.txt', 'README.md'):
             z.write(folder / name, name)
     try:
         (folder / 'bookings.db').unlink()
