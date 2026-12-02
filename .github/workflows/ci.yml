@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-clean.txt
+
+      - name: Compile Python sources
+        run: |
+          python -m py_compile app.py build_general.py engine/core.py engine/server.py engine/single_server.py general/assemble.py general/company3.py general/spec.py general/tester.py
+
+      - name: Verify general builder import
+        run: |
+          python -c "from general.company3 import run_general; print('general builder OK')"
+
+      - name: Run pytest suite
+        run: |
+          python -m pytest -v tests/
