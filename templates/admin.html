@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - Submissions</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:1000px;margin:0 auto;padding:16px;background:#f6f6f8;color:#222}
+h2{margin-top:28px}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{padding:8px 10px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+th{background:#eee}
+button{padding:6px 12px;border:0;border-radius:6px;background:#d33;color:#fff;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>Admin: form submissions</h1>
+<p id="msg"></p>
+<div id="out"></div>
+<script>
+function el(t, text) { var e = document.createElement(t); if (text !== undefined) e.textContent = text; return e; }
+async function load() {
+  var site = await (await fetch('/api/site')).json();
+  var subs = await (await fetch('/api/submissions')).json();
+  var out = document.getElementById('out');
+  out.innerHTML = '';
+  document.getElementById('msg').textContent = subs.length ? subs.length + ' submission(s)' : 'No submissions yet.';
+  site.forms.forEach(function (form) {
+    var rows = subs.filter(function (s) { return s.form === form.name; });
+    out.appendChild(el('h2', form.title + ' (' + rows.length + ')'));
+    if (!rows.length) return;
+    var wrap = el('div'); wrap.className = 'wrap';
+    var table = el('table'), head = el('tr');
+    ['Received'].concat(form.fields.map(function (f) { return f.label; })).concat(['']).forEach(function (h) {
+      head.appendChild(el('th', h));
+    });
+    table.appendChild(head);
+    rows.forEach(function (s) {
+      var tr = el('tr');
+      tr.appendChild(el('td', s.created.replace('T', ' ').slice(0, 16)));
+      form.fields.forEach(function (f) { tr.appendChild(el('td', (s.data && s.data[f.name]) || '')); });
+      var td = el('td'), b = el('button', 'Delete');
+      b.onclick = async function () {
+        if (!confirm('Delete this entry?')) return;
+        await fetch('/api/submissions/' + s.id, { method: 'DELETE' });
+        load();
+      };
+      td.appendChild(b); tr.appendChild(td); table.appendChild(tr);
+    });
+    wrap.appendChild(table); out.appendChild(wrap);
+  });
+}
+load();
+</script>
+</body>
+</html>

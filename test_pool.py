@@ -1,5 +1,5 @@
 from config.llm_pool import ask
-from config.settings import GROQ_KEYS
+from config.setting import GROQ_KEYS
 
 print('Keys loaded:', len(GROQ_KEYS))
 for i in range(5):

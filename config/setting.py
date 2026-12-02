@@ -1,10 +1,6 @@
-import os
-from dotenv import load_dotenv
+from config.groq_key_manager import MODEL, load_groq_keys
 
-load_dotenv()
-
-GROQ_KEYS = [os.getenv('GROQ_API_KEY_' + str(i)) for i in range(1, 5)]
-GROQ_KEYS = [k for k in GROQ_KEYS if k]   # drop empty slots
-
-MODEL = 'openai/gpt-oss-120b'   # check current names in the Groq console
+GROQ_KEYS = load_groq_keys()
 MAX_ATTEMPTS = 4
+
+__all__ = ['GROQ_KEYS', 'MODEL', 'MAX_ATTEMPTS']

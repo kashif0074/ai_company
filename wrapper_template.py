@@ -16,6 +16,7 @@ class AdminAuth(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         p = request.url.path
         protected = (p == '/admin' or p.startswith('/admin/') or p in DOCS
+                     or p.startswith('/api/submissions')
                      or (p.startswith('/bookings') and request.method in ('GET', 'DELETE')))
         if protected:
             ok = False
@@ -28,7 +29,7 @@ class AdminAuth(BaseHTTPMiddleware):
                 except Exception:
                     ok = False
             if not ok:
-                await asyncio.sleep(1)      # slows down password guessing
+                await asyncio.sleep(1)
                 return Response('Login required', status_code=401,
                                 headers={'WWW-Authenticate': 'Basic realm="admin"'})
         return await call_next(request)

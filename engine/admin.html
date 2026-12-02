@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/theme.css">
+<script src="/static/app.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="container site-bar">
+  <a class="brand" href="/">&larr; Back to the website</a>
+  <div class="row"><span id="who" class="muted"></span><button id="logout" class="btn btn-secondary btn-small" hidden>Log out</button></div>
+</div></header>
+<main class="container section">
+  <h1>Admin</h1>
+  <form id="login" class="form-card" hidden>
+    <h3>Admin login</h3>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" required autocomplete="username"></div>
+    <div class="field"><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"></div>
+    <button class="btn" type="submit">Log in</button>
+    <div class="message" id="login-msg" role="status"></div>
+  </form>
+  <div id="panel" hidden>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div id="view"></div>
+  </div>
+</main>
+<script>
+(function () {
+  var el = ui.el;
+  var spec = null, current = null;
+
+  function show(id, on) { document.getElementById(id).hidden = !on; }
+
+  function start() {
+    auth.me().then(function (u) {
+      if (u && u.role === 'admin') { openPanel(u); return; }
+      show('panel', false);
+      show('login', true);
+      show('logout', !!u);
+      document.getElementById('who').textContent = u ? u.email : '';
+      if (u) document.getElementById('login-msg').textContent = 'This account is not an admin. Log in with the admin account.';
+    });
+  }
+
+  document.getElementById('login').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var msg = document.getElementById('login-msg');
+    msg.className = 'message';
+    auth.login(document.getElementById('email').value, document.getElementById('password').value).then(function (u) {
+      if (u.role !== 'admin') { msg.className = 'message err'; msg.textContent = 'This account is not an admin.'; return; }
+      show('login', false);
+      openPanel(u);
+    }).catch(function (e) { msg.className = 'message err'; msg.textContent = e.message; });
+  });
+
+  document.getElementById('logout').addEventListener('click', function () {
+    auth.logout().then(function () { location.reload(); });
+  });
+
+  function openPanel(u) {
+    document.getElementById('who').textContent = u.email;
+    show('logout', true);
+    show('login', false);
+    show('panel', true);
+    api.spec().then(function (s) {
+      spec = s;
+      var tabs = document.getElementById('tabs');
+      tabs.innerHTML = '';
+      s.entities.forEach(function (e) { tabs.appendChild(tab(e.label || e.name, e.name)); });
+      tabs.appendChild(tab('Users', '__users'));
+      select(s.entities.length ? s.entities[0].name : '__users');
+    });
+  }
+
+  function tab(label, key) {
+    var b = el('button', 'tab', label);
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.dataset.key = key;
+    b.addEventListener('click', function () { select(key); });
+    return b;
+  }
+
+  function select(key) {
+    current = key;
+    document.querySelectorAll('#tabs .tab').forEach(function (b) {
+      b.setAttribute('aria-selected', b.dataset.key === key ? 'true' : 'false');
+    });
+    if (key === '__users') showUsers(); else showEntity(key);
+  }
+
+  function table(headers, rows) {
+    var wrap = el('div', 'table-wrap');
+    var t = el('table');
+    var head = el('tr');
+    headers.forEach(function (h) { head.appendChild(el('th', '', h)); });
+    t.appendChild(head);
+    rows.forEach(function (r) { t.appendChild(r); });
+    wrap.appendChild(t);
+    return wrap;
+  }
+
+  function showUsers() {
+    var view = document.getElementById('view');
+    view.innerHTML = '';
+    api.get('/api/admin/users').then(function (users) {
+      view.appendChild(el('p', 'muted', users.length + ' account(s)'));
+      view.appendChild(table(['ID', 'Name', 'Email', 'Role', 'Created'], users.map(function (u) {
+        var tr = el('tr');
+        [u.id, u.name, u.email, u.role, (u.created || '').replace('T', ' ')].forEach(function (v) { tr.appendChild(el('td', '', v)); });
+        return tr;
+      })));
+    }).catch(function (e) { view.appendChild(el('div', 'message err', e.message)); });
+  }
+
+  function showEntity(name) {
+    var entity = spec.entities.find(function (e) { return e.name === name; });
+    var view = document.getElementById('view');
+    view.innerHTML = '';
+    var bar = el('div', 'row');
+    var addBtn = el('button', 'btn btn-small', 'Add new');
+    addBtn.type = 'button';
+    bar.appendChild(addBtn);
+    var count = el('span', 'muted', '');
+    bar.appendChild(count);
+    view.appendChild(bar);
+    var formBox = el('div');
+    formBox.style.margin = '16px 0';
+    view.appendChild(formBox);
+    var listBox = el('div');
+    view.appendChild(listBox);
+
+    addBtn.addEventListener('click', function () { editor(entity, null, formBox, reload); });
+
+    function reload() {
+      formBox.innerHTML = '';
+      listBox.innerHTML = '';
+      api.list(name, { limit: 500, sort: '-id' }).then(function (items) {
+        count.textContent = items.length + ' record(s)';
+        if (!items.length) { listBox.appendChild(el('div', 'empty', 'No records yet.')); return; }
+        var headers = ['ID'].concat(entity.fields.map(function (f) { return f.label || f.name; })).concat(['Created', '']);
+        listBox.appendChild(table(headers, items.map(function (item) {
+          var tr = el('tr');
+          tr.appendChild(el('td', '', item.id));
+          entity.fields.forEach(function (f) {
+            var v = item[f.name];
+            tr.appendChild(el('td', '', f.type === 'boolean' ? (v ? 'Yes' : 'No') : (v === undefined || v === null ? '' : v)));
+          });
+          tr.appendChild(el('td', '', (item.created || '').replace('T', ' ')));
+          var td = el('td', 'row');
+          var edit = el('button', 'btn btn-secondary btn-small', 'Edit');
+          edit.type = 'button';
+          edit.addEventListener('click', function () { editor(entity, item, formBox, reload); window.scrollTo(0, 0); });
+          var del = el('button', 'btn btn-danger btn-small', 'Delete');
+          del.type = 'button';
+          del.addEventListener('click', function () {
+            if (!confirm('Delete this record?')) return;
+            api.remove(name, item.id).then(function () { ui.toast('Deleted', true); reload(); })
+              .catch(function (e) { ui.toast(e.message, false); });
+          });
+          td.appendChild(edit);
+          td.appendChild(del);
+          tr.appendChild(td);
+          return tr;
+        })));
+      }).catch(function (e) { listBox.appendChild(el('div', 'message err', e.message)); });
+    }
+    reload();
+  }
+
+  function editor(entity, record, box, done) {
+    box.innerHTML = '';
+    var form = el('form', 'form-card');
+    form.appendChild(el('h3', '', (record ? 'Edit ' : 'New ') + (entity.label || entity.name)));
+    ui.entityFields(form, entity, record);
+    var save = el('button', 'btn', 'Save');
+    save.type = 'submit';
+    var cancel = el('button', 'btn btn-secondary', 'Cancel');
+    cancel.type = 'button';
+    cancel.addEventListener('click', function () { box.innerHTML = ''; });
+    var row = el('div', 'row');
+    row.appendChild(save);
+    row.appendChild(cancel);
+    var msg = el('div', 'message');
+    form.appendChild(row);
+    form.appendChild(msg);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var data = ui.readForm(form, entity);
+      var p = record ? api.update(entity.name, record.id, data) : api.create(entity.name, data);
+      p.then(function () { ui.toast('Saved', true); done(); })
+        .catch(function (e) { msg.className = 'message err'; msg.textContent = e.message; });
+    });
+    box.appendChild(form);
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>

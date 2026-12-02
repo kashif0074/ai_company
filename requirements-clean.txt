@@ -1,0 +1,9 @@
+streamlit
+fastapi
+uvicorn
+playwright
+python-dotenv
+groq
+langchain-groq
+langgraph
+pytest

@@ -1,46 +1,28 @@
-import os, re, sys, time, subprocess, tempfile, pathlib
+import re, sys, time, subprocess, tempfile, pathlib
 from typing import TypedDict
-from dotenv import load_dotenv
-from groq import RateLimitError
-from langchain_groq import ChatGroq
 from langgraph.graph import StateGraph, END
+from config.groq_key_manager import GroqKeyManager, MODEL, load_groq_key_slots
 
 try:
     import pytest  # makes sure pytest is installed in THIS Python
 except ImportError:
     sys.exit('pytest is missing. Run: python -m pip install pytest')
 
-load_dotenv()
-
-KEYS = [os.getenv('GROQ_API_KEY_' + str(i)) for i in range(1, 5)]
-KEYS = [k for k in KEYS if k]
-MODEL = 'openai/gpt-oss-120b'   # if "model not found", pick a current name in the Groq console
+_KEY_SLOTS = load_groq_key_slots()
+KEYS = [secret for _, secret in _KEY_SLOTS]
 MAX_ATTEMPTS = 4
 FENCE = chr(96) * 3
 
-cooldown = {}
+_groq_key_manager = GroqKeyManager(_KEY_SLOTS, model=MODEL)
 
 
 def ask(prompt):
-    if not KEYS:
-        raise RuntimeError('No keys found. Check your .env file.')
-    for _ in range(len(KEYS) * 3):
-        now = time.time()
-        free = [i for i in range(len(KEYS)) if cooldown.get(i, 0) <= now]
-        if not free:
-            wait = min(cooldown.values()) - now
-            print('All keys limited, waiting', int(wait) + 1, 'seconds')
-            time.sleep(wait + 1)
-            continue
-        i = free[0]
-        try:
-            llm = ChatGroq(model=MODEL, temperature=0, api_key=KEYS[i], max_retries=0)
-            return llm.invoke(prompt).content
-        except RateLimitError as e:
-            long_wait = 'per day' in str(e).lower()
-            cooldown[i] = time.time() + (6 * 3600 if long_wait else 65)
-            print('Key', i + 1, 'limited, switching to the next key')
-    raise RuntimeError('All keys exhausted')
+    return _groq_key_manager.ask(prompt)
+
+
+def groq_key_status():
+    """Expose operational metadata without returning any API key values."""
+    return _groq_key_manager.status()
 
 
 class State(TypedDict):

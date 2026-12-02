@@ -1,0 +1,31 @@
+/* Loaded after Bootstrap: maps the site colors and fonts onto Bootstrap and restores the base look. */
+:root{
+  --bs-body-bg:var(--bg);--bs-body-color:var(--text);--bs-body-font-family:var(--font-body);
+  --bs-link-color:var(--primary);--bs-link-hover-color:var(--primary);--bs-heading-color:inherit;
+  --bs-primary:var(--primary);--bs-border-radius:var(--radius);
+}
+body{font-family:var(--font-body);background:var(--bg);color:var(--text)}
+h1,h2,h3,h4,h5,h6{font-family:var(--font-head)}
+a{color:var(--primary)}
+.btn{--bs-btn-bg:var(--accent);--bs-btn-color:#fff;--bs-btn-border-color:var(--accent);--bs-btn-hover-bg:var(--accent);
+  --bs-btn-hover-color:#fff;--bs-btn-hover-border-color:var(--accent);--bs-btn-active-bg:var(--accent);
+  --bs-btn-active-color:#fff;--bs-btn-active-border-color:var(--accent);--bs-btn-border-radius:999px;
+  --bs-btn-padding-x:1.3rem;--bs-btn-font-weight:600}
+.btn:hover{filter:brightness(.93)}
+.btn-primary{--bs-btn-bg:var(--primary);--bs-btn-border-color:var(--primary);--bs-btn-hover-bg:var(--primary);
+  --bs-btn-hover-border-color:var(--primary);--bs-btn-active-bg:var(--primary);--bs-btn-active-border-color:var(--primary)}
+.btn-secondary{--bs-btn-bg:transparent;--bs-btn-color:var(--primary);--bs-btn-border-color:var(--primary);
+  --bs-btn-hover-bg:var(--primary);--bs-btn-hover-color:#fff;--bs-btn-hover-border-color:var(--primary)}
+.btn-outline-primary{--bs-btn-color:var(--primary);--bs-btn-border-color:var(--primary);--bs-btn-hover-bg:var(--primary);
+  --bs-btn-hover-border-color:var(--primary);--bs-btn-hover-color:#fff}
+.text-primary{color:var(--primary)!important}
+.bg-primary{background-color:var(--primary)!important}
+.badge{--bs-badge-border-radius:999px}
+.container{max-width:var(--max)}
+.entity-item{padding:20px}
+.table{background:var(--surface)}
+/* the site's own utility classes use the same names as Bootstrap's grid and cards: let Bootstrap win */
+.row{gap:0;align-items:normal}
+.card{padding:0}
+.entity-item{padding:20px}
+.stack>*+*{margin-top:1em}

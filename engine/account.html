@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/theme.css">
+<script src="/static/app.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="container site-bar">
+  <a class="brand" href="/">&larr; Back to the website</a>
+</div></header>
+<main class="container section">
+  <h1 id="title">Account</h1>
+
+  <div id="signed-in" class="form-card" hidden>
+    <p>Signed in as <strong id="who"></strong>.</p>
+    <div class="row">
+      <a id="admin-link" class="btn btn-secondary" href="/admin" hidden>Open admin panel</a>
+      <button id="logout" class="btn" type="button">Log out</button>
+    </div>
+  </div>
+
+  <div id="forms" hidden>
+    <div class="tabs" role="tablist">
+      <button class="tab" id="tab-login" type="button" role="tab" aria-selected="true">Log in</button>
+      <button class="tab" id="tab-register" type="button" role="tab" aria-selected="false">Create account</button>
+    </div>
+
+    <form id="login-form" class="form-card">
+      <h3>Log in</h3>
+      <div class="field"><label for="l-email">Email</label><input id="l-email" type="email" required autocomplete="username"></div>
+      <div class="field"><label for="l-password">Password</label><input id="l-password" type="password" required autocomplete="current-password"></div>
+      <button class="btn" type="submit">Log in</button>
+      <div class="message" id="l-msg" role="status"></div>
+    </form>
+
+    <form id="register-form" class="form-card" hidden>
+      <h3>Create account</h3>
+      <div class="field"><label for="r-name">Your name</label><input id="r-name" type="text" autocomplete="name"></div>
+      <div class="field"><label for="r-email">Email</label><input id="r-email" type="email" required autocomplete="username"></div>
+      <div class="field"><label for="r-password">Password (at least 8 characters)</label><input id="r-password" type="password" required minlength="8" autocomplete="new-password"></div>
+      <button class="btn" type="submit">Create account</button>
+      <div class="message" id="r-msg" role="status"></div>
+    </form>
+  </div>
+</main>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+
+  function next() {
+    var n = new URLSearchParams(location.search).get('next');
+    return n && n.charAt(0) === '/' && n.charAt(1) !== '/' ? n : '/';
+  }
+
+  function render(u) {
+    $('signed-in').hidden = !u;
+    $('forms').hidden = !!u;
+    if (u) {
+      $('who').textContent = u.name + ' (' + u.email + ')';
+      $('admin-link').hidden = u.role !== 'admin';
+    }
+  }
+
+  function switchTab(login) {
+    $('login-form').hidden = !login;
+    $('register-form').hidden = login;
+    $('tab-login').setAttribute('aria-selected', login ? 'true' : 'false');
+    $('tab-register').setAttribute('aria-selected', login ? 'false' : 'true');
+  }
+  $('tab-login').addEventListener('click', function () { switchTab(true); });
+  $('tab-register').addEventListener('click', function () { switchTab(false); });
+
+  function fail(box, e) { box.className = 'message err'; box.textContent = e.message; }
+
+  $('login-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    auth.login($('l-email').value, $('l-password').value).then(function () { location.href = next(); })
+      .catch(function (e) { fail($('l-msg'), e); });
+  });
+
+  $('register-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    auth.register($('r-email').value, $('r-password').value, $('r-name').value).then(function () { location.href = next(); })
+      .catch(function (e) { fail($('r-msg'), e); });
+  });
+
+  $('logout').addEventListener('click', function () { auth.logout().then(function () { render(null); }); });
+
+  auth.me().then(render);
+})();
+</script>
+</body>
+</html>
